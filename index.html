@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Ночь в Заброшенной Школе</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    background: #000;
+    color: #c0c0c0;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+    height: 100vh;
+  }
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: radial-gradient(ellipse at center, #1a0a0a 0%, #000 80%);
+    overflow: hidden;
+  }
+  #noise {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px,
+      transparent 1px, transparent 3px
+    );
+    pointer-events: none;
+    animation: flicker 0.15s infinite;
+    z-index: 10;
+  }
+  @keyframes flicker {
+    0%,100% { opacity: 0.6; }
+    50% { opacity: 0.3; }
+  }
+  #hud {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    right: 15px;
+    display: flex;
+    justify-content: space-between;
+    z-index: 20;
+    font-size: 18px;
+    text-shadow: 0 0 5px #f00;
+  }
+  #time { color: #ff3333; font-weight: bold; font-size: 24px; }
+  #power { color: #ffaa00; }
+  #power-bar {
+    width: 150px;
+    height: 14px;
+    border: 1px solid #ffaa00;
+    margin-top: 4px;
+    background: #222;
+  }
+  #power-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f00, #ff0);
+    transition: width 0.3s;
+  }
+  #scene {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #hallway {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40%;
+    height: 70%;
+    background: linear-gradient(180deg, #0a0505 0%, #1a0a0a 50%, #000 100%);
+    border: 2px solid #330000;
+    box-shadow: inset 0 0 80px #000, 0 0 30px #300;
+  }
+  #hallway::before {
+    content: '';
+    position: absolute;
+    inset: 10%;
+    background: repeating-linear-gradient(
+      90deg, #1a0a0a 0px, #1a0a0a 40px, #0a0505 40px, #0a0505 80px
+    );
+    opacity: 0.5;
+  }
+  .door {
+    position: absolute;
+    top: 15%;
+    width: 22%;
+    height: 70%;
+    background: linear-gradient(180deg, #2a1a1a, #0a0505);
+    border: 3px solid #4a0000;
+    box-shadow: inset 0 0 40px #000, 0 0 20px #300;
+    transition: transform 0.4s, background 0.4s;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .door::before {
+    content: '';
+    position: absolute;
+    top: 40%;
+    width: 10px;
+    height: 10px;
+    background: #ff3333;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #f00;
+  }
+  #left-door { left: 5%; }
+  #left-door::before { right: 15px; }
+  #right-door { right: 5%; }
+  #right-door::before { left: 15px; }
+  .door.closed {
+    background: linear-gradient(180deg, #5a0000, #2a0000);
+    box-shadow: inset 0 0 60px #000, 0 0 30px #f00;
+  }
+  .door.closed::before { background: #00ff00; box-shadow: 0 0 15px #0f0; }
+  .door-btn {
+    position: absolute;
+    bottom: 20px;
+    width: 18%;
+    padding: 15px;
+    background: #2a0000;
+    border: 2px solid #ff3333;
+    color: #ff3333;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    z-index: 15;
+    transition: all 0.2s;
+  }
+  .door-btn:hover { background: #4a0000; box-shadow: 0 0 20px #f00; }
+  .door-btn.active { background: #004400; border-color: #00ff00; color: #00ff00; }
+  #btn-left { left: 5%; }
+  #btn-right { right: 5%; }
+  .light-btn {
+    position: absolute;
+    bottom: 80px;
+    width: 18%;
+    padding: 10px;
+    background: #2a2a00;
+    border: 2px solid #ffff33;
+    color: #ffff33;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    z-index: 15;
+    transition: all 0.2s;
+  }
+  .light-btn:hover { background: #4a4a00; box-shadow: 0 0 20px #ff0; }
+  .light-btn.on { background: #ffff00; color: #000; box-shadow: 0 0 40px #ff0; }
+  #light-left { left: 5%; }
+  #light-right { right: 5%; }
+  .door-monster {
+    position: absolute;
+    top: 25%;
+    font-size: 180px;
+    filter: drop-shadow(0 0 30px #f00);
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 0.3s;
+    animation: creep 0.5s infinite alternate;
+  }
+  @keyframes creep {
+    from { transform: scale(1) rotate(-2deg); }
+    to { transform: scale(1.05) rotate(2deg); }
+  }
+  #door-monster-left { left: 8%; }
+  #door-monster-right { right: 8%; }
+  .door-monster.visible { opacity: 1; }
+  #cam-toggle {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 15px 30px;
+    background: #002a2a;
+    border: 2px solid #00ffff;
+    color: #00ffff;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    z-index: 15;
+    transition: all 0.2s;
+  }
+  #cam-toggle:hover { background: #004a4a; box-shadow: 0 0 20px #0ff; }
+  #cam-toggle.active { background: #00ffff; color: #000; }
+  /* Планшет камер */
+  #cam-panel {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.97);
+    z-index: 50;
+    display: none;
+    padding: 20px;
+    flex-direction: row;
+    gap: 20px;
+  }
+  #cam-panel.show { display: flex; }
+  #cam-list {
+    width: 250px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  .cam-btn {
+    padding: 12px;
+    background: #0a1a1a;
+    border: 2px solid #006666;
+    color: #00ffff;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+  }
+  .cam-btn:hover { background: #1a3a3a; }
+  .cam-btn.active { background: #004444; border-color: #00ffff; box-shadow: 0 0 10px #0ff; }
+  .cam-btn.danger { border-color: #ff3333; color: #ff3333; }
+  .cam-btn.danger.active { background: #440000; box-shadow: 0 0 10px #f00; }
+  #cam-view {
+    flex: 1;
+    background: #000;
+    border: 2px solid #00ffff;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  #cam-header {
+    padding: 10px;
+    background: #001a1a;
+    border-bottom: 1px solid #006666;
+    color: #00ffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  #cam-header .rec {
+    color: #ff3333;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink {
+    0%,50% { opacity: 1; }
+    51%,100% { opacity: 0; }
+  }
+  /* Кнопки в хедере камер */
+  .cam-action {
+    padding: 6px 14px;
+    background: #2a0000;
+    border: 2px solid #ff3333;
+    color: #ff3333;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .cam-action:hover:not(:disabled) { background: #4a0000; box-shadow: 0 0 15px #f00; }
+  .cam-action:disabled { opacity: 0.3; cursor: not-allowed; }
+  .cam-action.scare {
+    background: #4a4a00;
+    border-color: #ffff33;
+    color: #ffff33;
+  }
+  .cam-action.scare:hover:not(:disabled) { background: #8a8a00; box-shadow: 0 0 15px #ff0; }
+  .cam-action.close {
+    background: #002a2a;
+    border-color: #00ffff;
+    color: #00ffff;
+  }
+  .cam-action.close:hover { background: #004a4a; box-shadow: 0 0 15px #0ff; }
+  #cam-content {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(ellipse at center, #0a1a1a 0%, #000 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #cam-content::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      0deg, rgba(0,255,255,0.05) 0px, rgba(0,255,255,0.05) 1px,
+      transparent 1px, transparent 4px
+    );
+    pointer-events: none;
+  }
+  .cam-scene {
+    font-size: 24px;
+    color: #00ffff;
+    text-align: center;
+    line-height: 1.8;
+    opacity: 0.8;
+    white-space: pre-line;
+  }
+  .cam-monster {
+    position: absolute;
+    font-size: 150px;
+    filter: drop-shadow(0 0 20px #f00) brightness(0.8);
+    animation: creep 0.5s infinite alternate;
+  }
+  #cam-static {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, rgba(255,255,255,0.1) 0px, rgba(255,255,255,0.1) 2px,
+      transparent 2px, transparent 4px
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  #cam-static.show { opacity: 1; }
+  /* Вспышка при отпугивании */
+  #scare-flash {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    transition: opacity 0.1s;
+  }
+  #scare-flash.flash { animation: flashAnim 0.5s; }
+  @keyframes flashAnim {
+    0% { opacity: 0; }
+    20% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
+  #jumpscare {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 300px;
+    z-index: 100;
+    animation: shake 0.1s infinite;
+  }
+  @keyframes shake {
+    0%,100% { transform: translate(0,0) scale(1); }
+    25% { transform: translate(-10px,5px) scale(1.05); }
+    50% { transform: translate(10px,-5px) scale(0.95); }
+    75% { transform: translate(-5px,-10px) scale(1.03); }
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    text-align: center;
+    padding: 20px;
+  }
+  .screen h1 {
+    font-size: 48px;
+    color: #ff3333;
+    text-shadow: 0 0 20px #f00;
+    margin-bottom: 20px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  .screen p { font-size: 18px; margin: 10px 0; max-width: 600px; line-height: 1.6; }
+  .screen button {
+    margin-top: 30px;
+    padding: 15px 40px;
+    background: #4a0000;
+    border: 2px solid #ff3333;
+    color: #fff;
+    font-family: inherit;
+    font-size: 20px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .screen button:hover { background: #8a0000; box-shadow: 0 0 30px #f00; }
+  .hidden { display: none !important; }
+  #warning {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 40px;
+    color: #ff0000;
+    text-shadow: 0 0 30px #f00;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    font-weight: bold;
+  }
+  #warning.show { animation: warn 1s; }
+  @keyframes warn {
+    0%,100% { opacity: 0; }
+    50% { opacity: 1; }
+  }
+  #win h1 { color: #00ff00 !important; text-shadow: 0 0 20px #0f0 !important; }
+  .hint {
+    position: absolute;
+    bottom: 150px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #666;
+    font-size: 13px;
+    z-index: 15;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="noise"></div>
+
+  <div id="hud">
+    <div>
+      <div id="time">12:00 AM</div>
+      <div style="font-size:12px;opacity:0.6;">НОЧЬ 1</div>
+    </div>
+    <div style="text-align:right;">
+      <div id="power">ЭНЕРГИЯ: <span id="power-pct">100</span>%</div>
+      <div id="power-bar"><div id="power-fill" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div id="scene">
+    <div id="hallway"></div>
+    <div id="left-door" class="door"></div>
+    <div id="right-door" class="door"></div>
+    <div id="door-monster-left" class="door-monster">🐻</div>
+    <div id="door-monster-right" class="door-monster">🦈</div>
+  </div>
+
+  <button id="light-left" class="light-btn">💡 СВЕТ</button>
+  <button id="light-right" class="light-btn">💡 СВЕТ</button>
+  <button id="btn-left" class="door-btn">◄ ЛЕВАЯ ДВЕРЬ</button>
+  <button id="btn-right" class="door-btn">ПРАВАЯ ДВЕРЬ ►</button>
+  <button id="cam-toggle">📹 КАМЕРЫ</button>
+
+  <div class="hint">💡 Свет — проверить дверь. 📹 Камеры — следить. ⚡ Отпугнуть — прогнать монстра с камеры.</div>
+
+  <div id="warning">⚠ ОНИ БЛИЗКО ⚠</div>
+
+  <!-- Планшет камер -->
+  <div id="cam-panel">
+    <div id="cam-list"></div>
+    <div id="cam-view">
+      <div id="cam-header">
+        <span id="cam-name">CAM 1 — СЦЕНА</span>
+        <span class="rec">● REC</span>
+        <button id="scare-btn" class="cam-action scare" disabled>⚡ ОТПУГНУТЬ</button>
+        <button id="close-cam-btn" class="cam-action close">✕ ЗАКРЫТЬ</button>
+      </div>
+      <div id="cam-content">
+        <div class="cam-scene" id="cam-scene-text"></div>
+        <div id="cam-static"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="scare-flash"></div>
+  <div id="jumpscare"></div>
+
+  <div id="start-screen" class="screen">
+    <h1>🏚 ЗАБРОШЕННАЯ ШКОЛА 🏚</h1>
+    <p>Ты заперт в старой школе на ночь.</p>
+    <p>По коридорам бродят <b style="color:#f33">ФРЕДДИ</b> 🐻 и <b style="color:#f33">ТРАЛАЛЕРО ТРАЛАЛА</b> 🦈</p>
+    <p>📹 Открой <b style="color:#0ff">КАМЕРЫ</b> чтобы следить за ними</p>
+    <p>💡 Включай <b style="color:#ff0">СВЕТ</b> чтобы проверить дверь</p>
+    <p>⚡ Нажми <b style="color:#ff0">ОТПУГНУТЬ</b> на камере чтобы прогнать монстра!</p>
+    <p>🚪 Закрывай двери, когда они у входа. <b style="color:#fa0">Экономь энергию!</b></p>
+    <p>Продержись до <b style="color:#0f0">6:00 утра</b>.</p>
+    <button onclick="startGame()">НАЧАТЬ НОЧЬ</button>
+  </div>
+
+  <div id="lose-screen" class="screen hidden">
+    <h1>💀 ТЫ ПОГИБ 💀</h1>
+    <p id="lose-text">Они добрались до тебя...</p>
+    <button onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>
+  </div>
+
+  <div id="win-screen" class="screen hidden">
+    <h1>🌅 ТЫ ВЫЖИЛ! 🌅</h1>
+    <p>6:00 утра. Солнце встаёт. Кошмар закончился.</p>
+    <button onclick="location.reload()">СЫГРАТЬ ЕЩЁ</button>
+  </div>
+</div>
+
+<script>
+const CAMERAS = {
+  cam1: { name: 'CAM 1 — СЦЕНА', desc: '🎭 Старая школьная сцена\nПыльные занавески\nСломанный микрофон' },
+  cam2: { name: 'CAM 2 — КАФЕТЕРИЙ', desc: '🍽 Пустые столы\nРазбитая посуда\nТёмные углы' },
+  cam3: { name: 'CAM 3 — КОРИДОР А', desc: '🚪 Длинные ряды шкафчиков\nМигающая лампа\nТени на стенах' },
+  cam4: { name: 'CAM 4 — КОРИДОР Б', desc: '🏫 Разбитые окна\nГрязный пол\nСкрипучие двери' },
+  cam5: { name: 'CAM 5 — ТУАЛЕТЫ', desc: '🚿 Ржавые трубы\nКапающая вода\nЭхо шагов' },
+  cam6: { name: 'CAM 6 — ВХОД', desc: '🚪 Забаррикадированный вход\nТвой единственный выход... утром' }
+};
+
+// Только 2 монстра
+const FREDDY_ROUTE = ['cam1', 'cam2', 'cam3', 'cam4', 'at-door-left'];
+const SHARK_ROUTE  = ['cam5', 'cam4', 'cam3', 'cam2', 'at-door-right'];
+
+const state = {
+  power: 100,
+  hour: 0,
+  leftClosed: false,
+  rightClosed: false,
+  leftLight: false,
+  rightLight: false,
+  camsOpen: false,
+  currentCam: 'cam1',
+  freddy: { routeIdx: 0, active: false },
+  shark:  { routeIdx: 0, active: false },
+  scareCooldown: false,
+  running: false,
+  gameOver: false
+};
+
+const $ = id => document.getElementById(id);
+
+function startGame() {
+  $('start-screen').classList.add('hidden');
+  state.running = true;
+  buildCamList();
+  selectCam('cam1');
+  gameLoop();
+  timeLoop();
+  monsterLoop();
+  lightLoop();
+}
+
+function timeLoop() {
+  const tick = setInterval(() => {
+    if (!state.running) { clearInterval(tick); return; }
+    state.hour++;
+    updateTime();
+    if (state.hour >= 6) win();
+  }, 20000);
+}
+
+function updateTime() {
+  const h = state.hour === 0 ? 12 : state.hour;
+  $('time').textContent = h + ':00 AM';
+}
+
+function gameLoop() {
+  const tick = setInterval(() => {
+    if (!state.running || state.gameOver) { clearInterval(tick); return; }
+    let drain = 0.12;
+    if (state.leftClosed) drain += 0.25;
+    if (state.rightClosed) drain += 0.25;
+    if (state.leftLight) drain += 0.1;
+    if (state.rightLight) drain += 0.1;
+    if (state.camsOpen) drain += 0.15;
+    state.power -= drain;
+    if (state.power <= 0) {
+      state.power = 0;
+      powerOut();
+    }
+    $('power-pct').textContent = Math.floor(state.power);
+    $('power-fill').style.width = state.power + '%';
+  }, 500);
+}
+
+function lightLoop() {
+  const tick = setInterval(() => {
+    if (!state.running) { clearInterval(tick); return; }
+    if (state.leftLight) {
+      state.leftLight = false;
+      $('light-left').classList.remove('on');
+      updateDoorMonsters();
+    }
+    if (state.rightLight) {
+      state.rightLight = false;
+      $('light-right').classList.remove('on');
+      updateDoorMonsters();
+    }
+  }, 1500);
+}
+
+function powerOut() {
+  state.leftClosed = false;
+  state.rightClosed = false;
+  state.camsOpen = false;
+  updateDoors();
+  $('cam-panel').classList.remove('show');
+  $('cam-toggle').classList.remove('active');
+  setTimeout(() => {
+    if (!state.gameOver) jumpscare('🐻', 'Энергия закончилась... Фредди пришёл за тобой.');
+  }, 1500);
+}
+
+function monsterLoop() {
+  const tick = setInterval(() => {
+    if (!state.running || state.gameOver) { clearInterval(tick); return; }
+
+    if (!state.freddy.active && Math.random() < 0.12 + state.hour * 0.04) {
+      state.freddy.active = true;
+      state.freddy.routeIdx = 0;
+    }
+    if (state.freddy.active) {
+      if (Math.random() < 0.35 + state.hour * 0.05) {
+        state.freddy.routeIdx++;
+        const pos = FREDDY_ROUTE[state.freddy.routeIdx];
+        if (pos === 'at-door-left') {
+          if (state.leftClosed) {
+            state.freddy.routeIdx = 0;
+            if (Math.random() < 0.3) state.freddy.active = false;
+          } else {
+            jumpscare('🐻', 'Фредди добрался до тебя!');
+            return;
+          }
+        }
+      }
+    }
+
+    if (!state.shark.active && Math.random() < 0.12 + state.hour * 0.04) {
+      state.shark.active = true;
+      state.shark.routeIdx = 0;
+    }
+    if (state.shark.active) {
+      if (Math.random() < 0.35 + state.hour * 0.05) {
+        state.shark.routeIdx++;
+        const pos = SHARK_ROUTE[state.shark.routeIdx];
+        if (pos === 'at-door-right') {
+          if (state.rightClosed) {
+            state.shark.routeIdx = 0;
+            if (Math.random() < 0.3) state.shark.active = false;
+          } else {
+            jumpscare('🦈', 'Тралалеро Тралала прорвался!');
+            return;
+          }
+        }
+      }
+    }
+
+    updateCamList();
+    updateDoorMonsters();
+    updateScareButton();
+    if (state.camsOpen) renderCam();
+  }, 1500);
+}
+
+function updateDoorMonsters() {
+  const freddyAtDoor = state.freddy.active && FREDDY_ROUTE[state.freddy.routeIdx] === 'at-door-left';
+  const sharkAtDoor = state.shark.active && SHARK_ROUTE[state.shark.routeIdx] === 'at-door-right';
+
+  $('door-monster-left').classList.toggle('visible', state.leftLight && freddyAtDoor);
+  $('door-monster-right').classList.toggle('visible', state.rightLight && sharkAtDoor);
+
+  if ((freddyAtDoor && !state.leftClosed) || (sharkAtDoor && !state.rightClosed)) {
+    showWarning();
+  }
+}
+
+// Камеры
+function buildCamList() {
+  const list = $('cam-list');
+  list.innerHTML = '';
+  Object.keys(CAMERAS).forEach(id => {
+    const btn = document.createElement('button');
+    btn.className = 'cam-btn';
+    btn.dataset.cam = id;
+    btn.textContent = CAMERAS[id].name;
+    btn.onclick = () => selectCam(id);
+    list.appendChild(btn);
+  });
+}
+
+function selectCam(id) {
+  state.currentCam = id;
+  document.querySelectorAll('.cam-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.cam === id);
+  });
+  $('cam-static').classList.add('show');
+  setTimeout(() => $('cam-static').classList.remove('show'), 400);
+  renderCam();
+  updateScareButton();
+}
+
+function renderCam() {
+  const cam = CAMERAS[state.currentCam];
+  $('cam-name').textContent = cam.name;
+  $('cam-scene-text').textContent = cam.desc;
+
+  document.querySelectorAll('.cam-monster').forEach(m => m.remove());
+
+  const content = $('cam-content');
+  if (state.freddy.active) {
+    const pos = FREDDY_ROUTE[state.freddy.routeIdx];
+    if (pos === state.currentCam) {
+      const m = document.createElement('div');
+      m.className = 'cam-monster';
+      m.textContent = '🐻';
+      m.style.left = (30 + Math.random() * 40) + '%';
+      m.style.top = (30 + Math.random() * 30) + '%';
+      content.appendChild(m);
+    }
+  }
+  if (state.shark.active) {
+    const pos = SHARK_ROUTE[state.shark.routeIdx];
+    if (pos === state.currentCam) {
+      const m = document.createElement('div');
+      m.className = 'cam-monster';
+      m.textContent = '🦈';
+      m.style.left = (30 + Math.random() * 40) + '%';
+      m.style.top = (30 + Math.random() * 30) + '%';
+      content.appendChild(m);
+    }
+  }
+}
+
+function updateCamList() {
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    const id = btn.dataset.cam;
+    let danger = false;
+    if (state.freddy.active && FREDDY_ROUTE[state.freddy.routeIdx] === id) danger = true;
+    if (state.shark.active && SHARK_ROUTE[state.shark.routeIdx] === id) danger = true;
+    btn.classList.toggle('danger', danger);
+  });
+}
+
+// Кнопка ОТПУГНУТЬ — активна только если на текущей камере есть монстр
+function updateScareButton() {
+  const btn = $('scare-btn');
+  let hasMonster = false;
+  if (state.freddy.active && FREDDY_ROUTE[state.freddy.routeIdx] === state.currentCam) hasMonster = true;
+  if (state.shark.active && SHARK_ROUTE[state.shark.routeIdx] === state.currentCam) hasMonster = true;
+  btn.disabled = !hasMonster || state.scareCooldown;
+}
+
+// Отпугивание — прогоняет монстров с текущей камеры назад
+function scareMonsters() {
+  if (state.scareCooldown || state.gameOver) return;
+  if (state.power < 5) return; // нужно минимум 5% энергии
+
+  state.scareCooldown = true;
+  state.power -= 5; // тратим энергию
+  setTimeout(() => { state.scareCooldown = false; updateScareButton(); }, 3000); // кулдаун 3 сек
+
+  // Вспышка
+  const flash = $('scare-flash');
+  flash.classList.remove('flash');
+  void flash.offsetWidth;
+  flash.classList.add('flash');
+
+  // Звук
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1200, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.4);
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.5);
+  } catch(e){}
+
+  // Отбрасываем Фредди если он на этой камере
+  if (state.freddy.active && FREDDY_ROUTE[state.freddy.routeIdx] === state.currentCam) {
+    state.freddy.routeIdx = Math.max(0, state.freddy.routeIdx - 2);
+    if (state.freddy.routeIdx === 0 && Math.random() < 0.4) state.freddy.active = false;
+  }
+  // Отбрасываем Тралалеро
+  if (state.shark.active && SHARK_ROUTE[state.shark.routeIdx] === state.currentCam) {
+    state.shark.routeIdx = Math.max(0, state.shark.routeIdx - 2);
+    if (state.shark.routeIdx === 0 && Math.random() < 0.4) state.shark.active = false;
+  }
+
+  updateCamList();
+  updateDoorMonsters();
+  renderCam();
+  updateScareButton();
+}
+
+// Закрытие камер
+function closeCams() {
+  state.camsOpen = false;
+  $('cam-panel').classList.remove('show');
+  $('cam-toggle').classList.remove('active');
+}
+
+// Переключатель камер
+$('cam-toggle').onclick = () => {
+  if (state.gameOver) return;
+  state.camsOpen = !state.camsOpen;
+  $('cam-panel').classList.toggle('show', state.camsOpen);
+  $('cam-toggle').classList.toggle('active', state.camsOpen);
+  if (state.camsOpen) {
+    renderCam();
+    updateScareButton();
+  }
+};
+
+$('close-cam-btn').onclick = closeCams;
+$('scare-btn').onclick = scareMonsters;
+
+// Двери
+$('btn-left').onclick = () => {
+  if (state.gameOver) return;
+  state.leftClosed = !state.leftClosed;
+  updateDoors();
+};
+$('btn-right').onclick = () => {
+  if (state.gameOver) return;
+  state.rightClosed = !state.rightClosed;
+  updateDoors();
+};
+function updateDoors() {
+  $('left-door').classList.toggle('closed', state.leftClosed);
+  $('right-door').classList.toggle('closed', state.rightClosed);
+  $('btn-left').classList.toggle('active', state.leftClosed);
+  $('btn-right').classList.toggle('active', state.rightClosed);
+}
+
+// Свет
+$('light-left').onclick = () => {
+  if (state.gameOver || state.leftLight) return;
+  state.leftLight = true;
+  $('light-left').classList.add('on');
+  updateDoorMonsters();
+};
+$('light-right').onclick = () => {
+  if (state.gameOver || state.rightLight) return;
+  state.rightLight = true;
+  $('light-right').classList.add('on');
+  updateDoorMonsters();
+};
+
+function showWarning() {
+  const w = $('warning');
+  w.classList.remove('show');
+  void w.offsetWidth;
+  w.classList.add('show');
+}
+
+function jumpscare(emoji, text) {
+  state.gameOver = true;
+  state.running = false;
+  $('jumpscare').textContent = emoji;
+  $('jumpscare').style.display = 'flex';
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(800, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 1);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 1.2);
+  } catch(e){}
+  setTimeout(() => {
+    $('jumpscare').style.display = 'none';
+    $('lose-text').textContent = text;
+    $('lose-screen').classList.remove('hidden');
+  }, 1500);
+}
+
+function win() {
+  state.running = false;
+  state.gameOver = true;
+  $('win-screen').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
